@@ -1,22 +1,17 @@
-import { Injectable } from '@angular/core';
-import { CanActivate, Router } from '@angular/router';
-import { AuthService } from '../services/auth.service';
+import { CanActivateFn } from '@angular/router';
+import { AuthGuardData, createAuthGuard } from 'keycloak-angular';
 
-@Injectable({
-  providedIn: 'root'
-})
-export class AuthGuard implements CanActivate {
-  constructor(private authService: AuthService, private router: Router) {}
-
-  canActivate(): boolean {
-    const isAuthenticated = this.authService.isAuthenticated();
-    console.log('AuthGuard: isAuthenticated =', isAuthenticated);
-
-    if (isAuthenticated) {
-      return true;
-    } else {
-      this.router.navigate(['/login']);
-      return false;
-    }
+const isAccessAllowed = async (
+  _route: Parameters<CanActivateFn>[0],
+  state: Parameters<CanActivateFn>[1],
+  authData: AuthGuardData
+): Promise<boolean> => {
+  if (authData.authenticated) {
+    return true;
   }
-}
+
+  await authData.keycloak.login({ redirectUri: `${window.location.origin}${state.url}` });
+  return false;
+};
+
+export const AuthGuard = createAuthGuard<CanActivateFn>(isAccessAllowed);

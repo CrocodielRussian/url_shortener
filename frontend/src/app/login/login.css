@@ -82,6 +82,13 @@
   color: #f5f4f0;
 }
 
+.auth-description {
+  margin: -0.5rem 0 1.5rem;
+  color: rgba(245,244,240,.58);
+  font-size: .9rem;
+  line-height: 1.5;
+}
+
 .auth-form {
   display: flex;
   flex-direction: column;

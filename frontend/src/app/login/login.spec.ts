@@ -1,6 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import Keycloak from 'keycloak-js';
 
 import { LoginComponent } from './login';
+
+const keycloakMock = {
+  authenticated: false,
+  login: vi.fn().mockResolvedValue(undefined),
+  register: vi.fn().mockResolvedValue(undefined),
+  logout: vi.fn().mockResolvedValue(undefined)
+} as unknown as Keycloak;
 
 describe('Login', () => {
   let component: LoginComponent;
@@ -9,6 +17,7 @@ describe('Login', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [LoginComponent],
+      providers: [{ provide: Keycloak, useValue: keycloakMock }]
     }).compileComponents();
 
     fixture = TestBed.createComponent(LoginComponent);

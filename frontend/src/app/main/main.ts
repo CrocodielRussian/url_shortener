@@ -2,7 +2,6 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
 
 import { UrlService } from '../services/url.service';
 import { AuthService } from '../services/auth.service';
@@ -18,7 +17,6 @@ export class Main implements OnInit {
   private fb = inject(FormBuilder);
   private urlSvc = inject(UrlService);
   private auth = inject(AuthService);
-  private router = inject(Router);
 
   form = this.fb.group({
     originalUrl: ['', [Validators.required, Validators.pattern(/^https?:\/\/.+/)]]
@@ -118,7 +116,6 @@ export class Main implements OnInit {
 
   logout(): void {
     this.auth.logout();
-    this.router.navigate(['/login']);
   }
 
   truncate(url?: string | null, max = 55): string {

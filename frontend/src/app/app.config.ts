@@ -1,36 +1,37 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter } from '@angular/router';
-
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
-  provideHttpClient,
-  withInterceptorsFromDi,
-  HTTP_INTERCEPTORS
-} from '@angular/common/http';
+  createInterceptorCondition,
+  INCLUDE_BEARER_TOKEN_INTERCEPTOR_CONFIG,
+  includeBearerTokenInterceptor,
+  provideKeycloak
+} from 'keycloak-angular';
 
-import { AuthService } from './services/auth.service';
-import { UrlService } from './services/url.service';
-import { AuthGuard } from './guards/auth.guard';
+import { environment } from '../environments/environment';
 import { routes } from './app.routes';
-import { JwtInterceptor } from './jwt.interceptor';
+
+const apiCondition = createInterceptorCondition({
+  urlPattern: /^(https?:\/\/[^/]+)?\/api(\/.*)?$/i,
+  bearerPrefix: 'Bearer'
+});
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-
+    provideKeycloak({
+      config: environment.keycloak,
+      initOptions: {
+        onLoad: 'check-sso',
+        silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html`,
+        pkceMethod: 'S256'
+      }
+    }),
     provideRouter(routes),
-
-    provideHttpClient(
-      withInterceptorsFromDi()
-    ),
-
     {
-      provide: HTTP_INTERCEPTORS,
-      useClass: JwtInterceptor,
-      multi: true
+      provide: INCLUDE_BEARER_TOKEN_INTERCEPTOR_CONFIG,
+      useValue: [apiCondition]
     },
-
-    AuthService,
-    UrlService,
-    AuthGuard,
-  ],
+    provideHttpClient(withInterceptors([includeBearerTokenInterceptor]))
+  ]
 };
