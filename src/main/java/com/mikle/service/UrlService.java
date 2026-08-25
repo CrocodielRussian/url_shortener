@@ -3,12 +3,10 @@ package com.mikle.service;
 import com.mikle.model.Url;
 import com.mikle.model.User;
 import com.mikle.repository.UrlRepository;
-import com.mikle.security.UserDetailsImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -23,8 +21,7 @@ public class UrlService {
     private final UrlCacheService urlCacheService;
 
     @Transactional
-    public Url addUrl(String longUrl) {
-        User user = getCurrentUser();
+    public Url addUrl(String longUrl, User user) {
         Long userId = user.getId();
 
         String cachedShortUrl =
@@ -40,42 +37,17 @@ public class UrlService {
 
         if (existingUrl.isPresent()) {
             Url url = existingUrl.get();
-
-            urlCacheService.putUserLongToShort(
-                    userId,
-                    url.getLongUrl(),
-                    url.getShortUrl()
-            );
-
-            urlCacheService.putShortToLong(
-                    url.getShortUrl(),
-                    url.getLongUrl()
-            );
-
+            cache(url);
             return url;
         }
 
         Url newUrl = new Url();
-
-        String shortUrl = shortnerService.generateShortUrl(longUrl);
-
         newUrl.setUser(user);
         newUrl.setLongUrl(longUrl);
-        newUrl.setShortUrl(shortUrl);
+        newUrl.setShortUrl(shortnerService.generateShortUrl(longUrl));
 
         Url savedUrl = urlRepository.save(newUrl);
-
-        urlCacheService.putUserLongToShort(
-                userId,
-                savedUrl.getLongUrl(),
-                savedUrl.getShortUrl()
-        );
-
-        urlCacheService.putShortToLong(
-                savedUrl.getShortUrl(),
-                savedUrl.getLongUrl()
-        );
-
+        cache(savedUrl);
         return savedUrl;
     }
 
@@ -90,52 +62,43 @@ public class UrlService {
         return longUrl;
     }
 
-    @Transactional
-    public void deleteUrl(Long urlId) {
-        Url url = urlRepository.findById(urlId)
+    @Transactional(readOnly = true)
+    public Url getUrl(Long urlId, User user) {
+        return urlRepository.findByIdAndUserId(urlId, user.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-
-        Long userId = url.getUser().getId();
-        String longUrl = url.getLongUrl();
-        String shortUrl = url.getShortUrl();
-
-        urlRepository.delete(url);
-
-        urlCacheService.evictUserLongToShort(userId, longUrl);
-        urlCacheService.evictShortToLong(shortUrl);
     }
 
     @Transactional
-    public void clearUrls() {
-        User user = getCurrentUser();
+    public void deleteUrl(Long urlId, User user) {
+        Url url = getUrl(urlId, user);
+        urlRepository.delete(url);
+        urlCacheService.evictUserLongToShort(user.getId(), url.getLongUrl());
+        urlCacheService.evictShortToLong(url.getShortUrl());
+    }
+
+    @Transactional
+    public void clearUrls(User user) {
         List<Url> urls = urlRepository.findByUserId(user.getId());
 
         for (Url url : urls) {
-            urlCacheService.evictUserLongToShort(
-                    user.getId(),
-                    url.getLongUrl()
-            );
-
+            urlCacheService.evictUserLongToShort(user.getId(), url.getLongUrl());
             urlCacheService.evictShortToLong(url.getShortUrl());
         }
 
         urlRepository.deleteByUserId(user.getId());
     }
 
-    public List<Url> getUserUrls() {
-        User user = getCurrentUser();
+    @Transactional(readOnly = true)
+    public List<Url> getUserUrls(User user) {
         return urlRepository.findByUserId(user.getId());
     }
 
-    private User getCurrentUser() {
-        Object principal = SecurityContextHolder.getContext()
-                .getAuthentication()
-                .getPrincipal();
-
-        if (principal instanceof UserDetailsImpl userDetails) {
-            return userDetails.getUser();
-        }
-
-        throw new RuntimeException("Unknown principal: " + principal.getClass().getName());
+    private void cache(Url url) {
+        urlCacheService.putUserLongToShort(
+                url.getUser().getId(),
+                url.getLongUrl(),
+                url.getShortUrl()
+        );
+        urlCacheService.putShortToLong(url.getShortUrl(), url.getLongUrl());
     }
 }
