@@ -24,6 +24,7 @@ postgres-secret.yaml
 .env
 .env.*
 kubectl
+external-secrets/
 
 ### Eclipse ###
 .apt_generated
