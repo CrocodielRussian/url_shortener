@@ -30,10 +30,10 @@ export class AuthService {
 
   get currentUser(): User | null {
     const token = this.keycloak.tokenParsed;
-    const username = token?.preferred_username ?? token?.email ?? token?.sub;
+    const username = token?.['preferred_username'] ?? token?.['email'] ?? token?.['sub'];
 
-    return token?.sub && username
-      ? { id: token.sub, username }
+    return token?.['sub'] && username
+      ? { id: String(token['sub']), username: String(username) }
       : null;
   }
 }

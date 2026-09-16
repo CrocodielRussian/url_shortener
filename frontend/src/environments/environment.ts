@@ -2,7 +2,7 @@ export const environment = {
   production: false,
   apiUrl: '',
   keycloak: {
-    url: 'http://localhost:8081',
+    url: 'https://keycloak.urlshortener.local',
     realm: 'url-shortener',
     clientId: 'url-shortener-web'
   }

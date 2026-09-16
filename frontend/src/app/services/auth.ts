@@ -3,12 +3,7 @@ export interface ShortenRequest {
 }
 
 /**
- * Реальный ответ backend:
- * {
- *   id: 1,
- *   shortUrl: "http://localhost/api/url/58a663ab",
- *   longUrl: "https://example.com"
- * }
+ * Response returned by the Spring Boot backend.
  */
 export interface UrlApiResponse {
   id: number;
@@ -19,7 +14,7 @@ export interface UrlApiResponse {
 }
 
 /**
- * То, с чем работает frontend.
+ * UI model used by the Angular application.
  */
 export interface UrlMapping {
   id: number;
@@ -30,4 +25,4 @@ export interface UrlMapping {
   clickCount?: number;
 }
 
-export type ShortenResponse = UrlMapping;
+export type ShortenResponse = UrlApiResponse;
