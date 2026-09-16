@@ -2,26 +2,31 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: mcp-server
+  namespace: urlshorter
   labels:
-    app: mcp-server
+    app.kubernetes.io/name: mcp-server
+    app.kubernetes.io/part-of: url-shortener
+    app.kubernetes.io/component: mcp
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: mcp-server
+      app.kubernetes.io/name: mcp-server
+      app.kubernetes.io/part-of: url-shortener
   template:
     metadata:
       labels:
-        app: mcp-server
+        app.kubernetes.io/name: mcp-server
+        app.kubernetes.io/part-of: url-shortener
+        app.kubernetes.io/component: mcp
     spec:
       containers:
         - name: mcp-server
           image: url-mcp-server:local
           imagePullPolicy: Never
           ports:
-            - name: http
+            - name: https
               containerPort: 3000
-              protocol: TCP
           envFrom:
             - configMapRef:
                 name: mcp-server-config
@@ -29,16 +34,16 @@ spec:
                 name: mcp-server-secret
           readinessProbe:
             httpGet:
-              path: /health
-              port: http
+              path: /health/ready
+              port: https
             initialDelaySeconds: 10
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 6
           livenessProbe:
             httpGet:
-              path: /health
-              port: http
+              path: /health/live
+              port: https
             initialDelaySeconds: 30
             periodSeconds: 20
             timeoutSeconds: 3

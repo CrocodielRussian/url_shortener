@@ -2,9 +2,17 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: url-shortener-ingress
+  namespace: urlshorter
 spec:
+  ingressClassName: nginx
+
+  tls:
+    - hosts:
+        - urlshortener.local
+      secretName: urlshortener-tls
+
   rules:
-    - host: shortener.local
+    - host: urlshortener.local
       http:
         paths:
           - path: /

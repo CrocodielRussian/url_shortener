@@ -2,39 +2,52 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: keycloak
+  namespace: urlshorter
   labels:
-    app: keycloak
+    app.kubernetes.io/name: keycloak
+    app.kubernetes.io/part-of: url-shortener
+    app.kubernetes.io/component: identity
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: keycloak
+      app.kubernetes.io/name: keycloak
+      app.kubernetes.io/part-of: url-shortener
   template:
     metadata:
       labels:
-        app: keycloak
+        app.kubernetes.io/name: keycloak
+        app.kubernetes.io/part-of: url-shortener
+        app.kubernetes.io/component: identity
     spec:
       containers:
         - name: keycloak
           image: quay.io/keycloak/keycloak:26.7.1
+          imagePullPolicy: IfNotPresent
           args:
             - start
-            - --http-enabled=true
-            - --hostname=http://keycloak.urlshortener.local
-            - --proxy-headers=xforwarded
           ports:
-            - name: http
+            - name: https
               containerPort: 8080
-              protocol: TCP
+            - name: management
+              containerPort: 9000
           envFrom:
             - configMapRef:
                 name: keycloak-config
             - secretRef:
                 name: keycloak-secret
+          env:
+            - name: KC_DB_USERNAME
+              value: "keycloak"
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: KEYCLOAK_DB_PASSWORD
           readinessProbe:
             httpGet:
               path: /health/ready
-              port: 9000
+              port: management
             initialDelaySeconds: 30
             periodSeconds: 10
             timeoutSeconds: 5
@@ -42,7 +55,7 @@ spec:
           livenessProbe:
             httpGet:
               path: /health/live
-              port: 9000
+              port: management
             initialDelaySeconds: 60
             periodSeconds: 20
             timeoutSeconds: 5

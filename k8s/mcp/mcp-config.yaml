@@ -2,12 +2,19 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: mcp-server-config
+  namespace: urlshorter
 data:
   SERVER_PORT: "3000"
   BACKEND_URL: "http://backend:8080"
-  KEYCLOAK_ISSUER: "http://keycloak:8080/realms/url-shortener"
+
+  # Public issuer: this value must match the iss claim in Keycloak JWTs.
+  KEYCLOAK_ISSUER: "https://keycloak.urlshortener.local/realms/url-shortener"
+  KEYCLOAK_PUBLIC_ISSUER: "https://keycloak.urlshortener.local/realms/url-shortener"
+
+
   KEYCLOAK_TOKEN_URL: "http://keycloak:8080/realms/url-shortener/protocol/openid-connect/token"
-  KEYCLOAK_PUBLIC_ISSUER: "http://keycloak.urlshortener.local/realms/url-shortener"
+  KEYCLOAK_JWKS_URL: "http://keycloak:8080/realms/url-shortener/protocol/openid-connect/certs"
+
   KEYCLOAK_CLIENT_ID: "url-shortener-mcp"
   REQUIRED_READ_SCOPE: "url:read"
   REQUIRED_WRITE_SCOPE: "url:write"

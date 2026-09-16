@@ -2,12 +2,13 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: nginx
+  namespace: urlshorter
   labels:
     app.kubernetes.io/name: nginx
     app.kubernetes.io/part-of: url-shortener
     app.kubernetes.io/component: frontend
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: nginx
@@ -21,12 +22,25 @@ spec:
     spec:
       containers:
         - name: nginx
-          image: cr.yandex/crpogeb659nijsu3456s/nginx:1.0.0
-          imagePullPolicy: IfNotPresent
+          # Use the custom image from the urlShorter project.
+          # It should contain the Angular build and nginx.conf.
+          image: url-nginx:local
+          imagePullPolicy: Never
           ports:
-            - containerPort: 80
-              protocol: TCP
-
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
           resources:
             requests:
               cpu: "100m"

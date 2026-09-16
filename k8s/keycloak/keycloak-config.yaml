@@ -2,10 +2,11 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: keycloak-config
+  namespace: urlshorter
 data:
   KC_DB: "postgres"
   KC_DB_URL: "jdbc:postgresql://postgres:5432/keycloak"
-  KC_HOSTNAME: "http://keycloak.urlshortener.local"
+  KC_HOSTNAME: "https://keycloak.urlshortener.local"
   KC_HTTP_ENABLED: "true"
   KC_PROXY_HEADERS: "xforwarded"
   KC_HEALTH_ENABLED: "true"
