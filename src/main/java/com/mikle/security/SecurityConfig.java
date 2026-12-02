@@ -43,7 +43,7 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(CorsUtils::isPreFlightRequest).permitAll()
-                        .requestMatchers(new RegexRequestMatcher("^/[0-9a-f]{8}$", "GET")).permitAll()
+                        .requestMatchers(new RegexRequestMatcher("^/[0-9a-f]{7}$", "GET")).permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/url/my", "/api/url/*")
                             .hasAuthority("SCOPE_url:read")
