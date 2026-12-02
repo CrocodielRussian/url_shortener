@@ -15,23 +15,33 @@ import java.util.Optional;
 public interface UrlRepository extends JpaRepository<Url, Long> {
     Optional<Url> findByUserIdAndLongUrl(Long userId, String longUrl);
 
-    @Query("select u.longUrl from Url u where u.shortUrl = :shortUrl")
-    Optional<String> findLongUrlByShortUrl(@Param("shortUrl") String shortUrl);
+    @Query(value = """
+            insert into urls (user_id, long_url, short_url)
+            values (:userId, :longUrl, :shortUrl)
+            on conflict do nothing
+            returning id, user_id, long_url, short_url
+            """, nativeQuery = true)
+    Optional<Url> insertIfAbsent(
+            @Param("userId") Long userId,
+            @Param("longUrl") String longUrl,
+            @Param("shortUrl") String shortUrl
+    );
 
-    @Query("SELECT u.shortUrl FROM Url u")
+    Optional<Url> findLongUrlByShortUrl(String shortUrl);
+
     List<String> findAllShortUrls();
 
-    @Query("""
-           select u.shortUrl
-           from Url u
-           where u.user.id = :userId and u.longUrl = :longUrl
-           """)
-    Optional<String> findShortUrlByUserIdAndLongUrl(
-            @Param("userId") Long userId,
-            @Param("longUrl") String longUrl
+    Optional<Url> findShortUrlByUserIdAndLongUrl(
+            Long userId,
+            String longUrl
     );
 
     List<Url> findByUserId(Long userId);
+
+    Optional<Url> findByIdAndUserId(
+            Long id,
+            Long userId
+    );
 
     @Modifying
     @Transactional

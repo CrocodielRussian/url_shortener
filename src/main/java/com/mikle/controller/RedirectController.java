@@ -18,7 +18,7 @@ public class RedirectController {
 
     @GetMapping("/{shortUrl}")
     public ResponseEntity<Void> redirect(@PathVariable String shortUrl) {
-        if (!shortUrl.matches("[0-9a-f]{8}")) {
+        if (!shortUrl.matches("[0-9a-f]{7}")) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
 

@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mcp-ingress
+  namespace: urlshorter
+spec:
+  ingressClassName: nginx
+
+  tls:
+    - hosts:
+        - mcp.urlshortener.local
+      secretName: urlshortener-tls
+
+  rules:
+    - host: mcp.urlshortener.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mcp-server
+                port:
+                  number: 3000

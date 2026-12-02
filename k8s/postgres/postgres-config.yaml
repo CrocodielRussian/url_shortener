@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-config
+  namespace: urlshorter
+data:
+  POSTGRES_DB: "urldb"
+  POSTGRES_USER: "user"

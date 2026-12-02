@@ -24,6 +24,7 @@ postgres-secret.yaml
 .env
 .env.*
 kubectl
+external-secrets/
 
 ### Eclipse ###
 .apt_generated
@@ -35,7 +36,6 @@ kubectl
 .sts4-cache
 bin/
 .idea/
-gradle/
 !**/src/main/**/bin/
 !**/src/test/**/bin/
 
@@ -52,3 +52,9 @@ gradle/
 
 ### Mac OS ###
 .DS_Store
+
+# Local minikube credentials and runtime state
+minikube/.env
+minikube/credentials.txt
+minikube/.state/
+minikube/.logs/

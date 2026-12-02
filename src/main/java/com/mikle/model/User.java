@@ -13,10 +13,9 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true, nullable = false)
+    @Column(name = "keycloak_subject", unique = true)
+    private String keycloakSubject;
+
+    @Column(unique = true)
     private String username;
-
-    @Column(nullable = false)
-    private String password;
-
 }
