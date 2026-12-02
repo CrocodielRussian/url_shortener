@@ -41,7 +41,10 @@ fun main(args: Array<String>) {
 }
 
 fun Application.module() {
-    val config = AppConfig.fromEnv()
+    configureModule(AppConfig.fromEnv())
+}
+
+internal fun Application.configureModule(config: AppConfig) {
     val httpClient = createHttpClient()
     val jwtValidator = JwtValidator(config)
     val tokenExchange = TokenExchangeClient(httpClient, config)
