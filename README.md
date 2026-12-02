@@ -1,245 +1,226 @@
 # URL Shortener
 
-A full-stack URL shortener built with Angular and Spring Boot. The application supports JWT authentication, per-user URL history, short link generation, and public redirects from short links to their original long URLs.
+A URL shortener with an Angular web interface, a Spring Boot REST API, and a standalone Kotlin MCP adapter. Keycloak handles sign-in and registration; authenticated users can create, list, retrieve, and delete their own links. Short links redirect publicly without signing in.
 
-## Tech Stack
+## Components
 
-- Frontend: Angular 21
-- Backend: Spring Boot 3, Spring Security, JWT
-- Database: PostgreSQL
-- Cache: Redis
-- Reverse proxy: Nginx
-- Build tools: Gradle, npm
-- Runtime: Docker Compose
+| Component | Technology | Purpose |
+| --- | --- | --- |
+| Web application | Angular 21, TypeScript | Sign-in and link management |
+| API | Java 21, Spring Boot 3.3, Spring Security | URL storage, ownership checks, and redirects |
+| Identity provider | Keycloak | OpenID Connect login and access tokens |
+| Database | PostgreSQL | Users and URL mappings |
+| Cache | Redis | URL lookup caching |
+| MCP adapter | Kotlin, Ktor, MCP Kotlin SDK | URL tools for MCP clients |
+| Web server | Nginx | Serves Angular and proxies API and redirect requests |
+| Deployment | Docker images, Kubernetes manifests | Container builds and cluster configuration |
 
-## Features
+The browser uses Keycloak with PKCE (`S256`). The API validates the token's issuer, audience, and scopes, and associates users with the JWT subject. The MCP adapter exchanges incoming MCP tokens for API tokens before calling the backend.
 
-- User registration and login
-- JWT-protected API requests
-- Create short links from long URLs
-- View the authenticated user's saved links
-- Delete one link or clear all user links
-- Open short links publicly without authentication
-- Redirect short links like `http://localhost/a1b2c3d4` to the original URL
-
-## Project Structure
+## Repository layout
 
 ```text
-.
-├── frontend/              # Angular application
-├── nginx/                 # Nginx Dockerfile and reverse proxy config
-├── src/main/java/         # Spring Boot backend
-├── src/main/resources/    # Spring configuration
-├── docker-compose.yml     # Full application stack
-├── Dockerfile             # Backend Docker build
-└── build.gradle           # Backend dependencies and tasks
+frontend/                 Angular application
+src/main/java/com/mikle/   Spring Boot controllers, services, persistence, and security
+src/main/resources/       Backend configuration and migration SQL
+mcp-server/               Standalone Kotlin MCP application and tests
+nginx/                    Frontend image and reverse proxy configuration
+k8s/                      Kubernetes deployments, services, configuration, and ingress
+Dockerfile                Backend image
+build.gradle              Backend build
 ```
 
-## Quick Start With Docker
+## Local development
 
-From the project root:
+Use JDK 21 and a Node.js version supported by the checked-in Angular dependencies (`^20.19.0`, `^22.12.0`, or `>=24.0.0`). The frontend declares npm 11.1.0. PostgreSQL, Redis, and a configured Keycloak instance must be reachable when you run the applications locally.
+
+The examples below use Bash. Run them from the repository root unless indicated otherwise. There is no Docker Compose file in this repository.
+
+### 1. Configure Keycloak
+
+The repository does not include a realm export. Create and configure the following in your Keycloak instance:
+
+- Realm: `url-shortener`.
+- Public browser client: `url-shortener-web`, with the authorization code flow and PKCE. Allow `http://localhost:4200/*` as a redirect URI and `http://localhost:4200` as a web origin for local development.
+- API audience: `url-shortener-api`.
+- Scopes: `url:read`, `url:write`, and `url:delete`. Configure scope and audience mappings so browser access tokens contain the required claims.
+- A test user, or enable realm self-registration to use the application's registration action.
+
+For the optional MCP adapter, also configure a confidential `url-shortener-mcp` client, an MCP audience of the same name, and token exchange into the API audience. Its client secret is supplied separately to the adapter.
+
+### 2. Start the backend
+
+Create an empty PostgreSQL database named `urldb` and a database user with access to it. Supply connection settings and the public Keycloak issuer URL:
 
 ```bash
-docker compose up --build
+export SPRING_DATASOURCE_URL='jdbc:postgresql://localhost:5432/urldb'
+export SPRING_DATASOURCE_USERNAME='your-database-user'
+export SPRING_DATASOURCE_PASSWORD='your-database-password'
+export SPRING_REDIS_HOST='localhost'
+export SPRING_REDIS_PORT='6379'
+export KEYCLOAK_ISSUER='http://localhost:8081/realms/url-shortener'
+export KEYCLOAK_JWK_SET_URI='http://localhost:8081/realms/url-shortener/protocol/openid-connect/certs'
+export APP_BASE_URL='http://localhost:8080'
+export CORS_ALLOWED_ORIGINS='http://localhost:4200'
+
+./gradlew bootRun
 ```
 
-The application is served by Nginx:
+The API listens on `http://localhost:8080`. `APP_BASE_URL` controls the origin of generated short links; it must point to a server that routes `/{shortCode}` to the backend.
 
-```text
-http://localhost
+The default schema mode is Hibernate `update`. A migration SQL file exists under `src/main/resources/db/migration/`, but the backend build does not currently include Flyway, so that file is not automatically executed.
+
+### 3. Start the frontend
+
+In [frontend/src/environments/environment.ts](frontend/src/environments/environment.ts), set:
+
+- `apiUrl` to `http://localhost:8080`.
+- `keycloak.url` to your Keycloak origin, such as `http://localhost:8081`.
+
+The default empty `apiUrl` uses same-origin requests and requires a reverse proxy. The Angular development server has no API proxy configured.
+
+```bash
+cd frontend
+npm ci
+npm start
 ```
 
-Docker Compose starts:
+Open `http://localhost:4200` and sign in through Keycloak.
 
-- `nginx` on host port `80`
-- `backend` on container port `8080`
-- `postgres` on container port `5432`
-- `redis` on container port `6379`
+### 4. Start the MCP adapter (optional)
 
-The backend is not exposed directly to the host in `docker-compose.yml`. Nginx proxies API requests to `http://backend:8080`.
-
-## API Overview
-
-### Authentication
-
-Register a user:
-
-```http
-POST /api/auth/register
-Content-Type: application/json
-
-{
-  "username": "user",
-  "password": "password"
-}
+```bash
+export KEYCLOAK_CLIENT_SECRET='your-mcp-client-secret'
+export OAUTH_ISSUER='http://localhost:8081/realms/url-shortener'
+export BACKEND_URL='http://localhost:8080'
+(cd mcp-server && ./gradlew run)
 ```
 
-Login:
+The adapter exposes stateless Streamable HTTP at `http://localhost:3000/mcp`. Clients must supply an access token with audience `url-shortener-mcp` and the appropriate URL scopes.
 
-```http
-POST /api/auth/login
-Content-Type: application/json
+| Tool | Required scope |
+| --- | --- |
+| `list_my_urls` | `url:read` |
+| `find_url` | `url:read` |
+| `create_short_url` | `url:write` |
+| `delete_url` | `url:delete` |
+| `clear_my_urls` | `url:delete` (also requires confirmation) |
 
-{
-  "username": "user",
-  "password": "password"
-}
+See [mcp-server/README.md](mcp-server/README.md) for adapter details and [AppConfig.kt](mcp-server/src/main/kotlin/com/mikle/mcp/config/AppConfig.kt) for its environment variables.
+
+## REST API
+
+URL management requests require `Authorization: Bearer <access-token>`. Tokens must have audience `url-shortener-api` by default. Authentication and registration happen through Keycloak; the backend does not provide `/api/auth/login` or `/api/auth/register`.
+
+| Method | Path | Scope | Success response |
+| --- | --- | --- | --- |
+| `POST` | `/api/url` | `url:write` | `201`, URL object |
+| `GET` | `/api/url/my` | `url:read` | `200`, array of URL objects |
+| `GET` | `/api/url/{id}` | `url:read` | `200`, owned URL object |
+| `DELETE` | `/api/url/{id}` | `url:delete` | `204` |
+| `DELETE` | `/api/url` | `url:delete` | `204`, clears the current user's links |
+| `GET` | `/{shortCode}` | Public | `302`, with the original URL in `Location` |
+
+Create a link using an API access token obtained through Keycloak:
+
+```bash
+export ACCESS_TOKEN='your-api-access-token'
+curl -i http://localhost:8080/api/url \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com/very/long/link"}'
 ```
 
-Both endpoints return a JWT token:
+Example response (the ID and code vary):
 
 ```json
 {
-  "token": "jwt-token",
   "id": 1,
-  "username": "user"
-}
-```
-
-### URLs
-
-URL endpoints require the JWT token:
-
-```http
-Authorization: Bearer <jwt-token>
-```
-
-Create a short URL:
-
-```http
-POST /api/url/add
-Content-Type: application/json
-Authorization: Bearer <jwt-token>
-
-{
-  "url": "https://example.com/very/long/link"
-}
-```
-
-Response:
-
-```json
-{
-  "id": 1,
-  "shortUrl": "http://localhost/a1b2c3d4",
+  "shortUrl": "http://localhost:8080/a1b2c3d4",
   "longUrl": "https://example.com/very/long/link"
 }
 ```
 
-Get the current user's URLs:
+The URL must be nonblank, start with `http://` or `https://`, and contain at most 2,048 characters. Creating the same URL again for the same user returns the existing mapping. Retrieving or deleting an ID that the user does not own returns `404`.
 
-```http
-GET /api/url/my
-Authorization: Bearer <jwt-token>
-```
+Public redirect routes accept eight lowercase hexadecimal characters. A missing mapping returns `404`.
 
-Delete one URL:
+## Backend configuration
 
-```http
-DELETE /api/url/{id}
-Authorization: Bearer <jwt-token>
-```
+Settings are defined in [application.yml](src/main/resources/application.yml).
 
-Delete all current user's URLs:
+| Environment variable | Default / requirement |
+| --- | --- |
+| `SPRING_DATASOURCE_URL` | Required PostgreSQL JDBC URL |
+| `SPRING_DATASOURCE_USERNAME` | Required |
+| `SPRING_DATASOURCE_PASSWORD` | Required |
+| `SPRING_REDIS_HOST` | Required |
+| `SPRING_REDIS_PORT` | Required |
+| `SERVER_PORT` | `8080` |
+| `APP_BASE_URL` | `https://urlshortener.local` |
+| `CORS_ALLOWED_ORIGINS` | `https://urlshortener.local`; comma-separated origins |
+| `KEYCLOAK_ISSUER` | `https://keycloak.urlshortener.local/realms/url-shortener` |
+| `KEYCLOAK_JWK_SET_URI` | `http://keycloak:8080/realms/url-shortener/protocol/openid-connect/certs` |
+| `KEYCLOAK_API_AUDIENCE` | `url-shortener-api` |
+| `SPRING_JPA_HIBERNATE_DDL_AUTO` | `update` |
+| `SPRING_JPA_SHOW_SQL` | `false` |
+| `SPRING_CACHE_REDIS_TTL` | `3600000` milliseconds |
 
-```http
-DELETE /api/url
-Authorization: Bearer <jwt-token>
-```
+The issuer must exactly match the token's `iss` claim. The JWK endpoint must be reachable from the backend; it may use an internal address.
 
-### Redirects
+## Build and checks
 
-Short links are public and do not require authentication:
-
-```http
-GET /{shortUrl}
-```
-
-Example:
-
-```text
-http://localhost/a1b2c3d4
-```
-
-If the short code exists, the backend returns `302 Found` and redirects to the original long URL.
-
-## Configuration
-
-The backend configuration is defined in `src/main/resources/application.yml`.
-
-Important environment variables:
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/urldb` | PostgreSQL JDBC URL |
-| `SPRING_DATASOURCE_USERNAME` | `postgres` | PostgreSQL username |
-| `SPRING_DATASOURCE_PASSWORD` | `postgresql` | PostgreSQL password |
-| `SPRING_REDIS_HOST` | `localhost` | Redis host |
-| `SPRING_REDIS_PORT` | `6379` | Redis port |
-| `JWT_SECRET` | configured in `application.yml` | JWT signing secret |
-| `JWT_EXPIRATION` | `3600000` | JWT expiration time in milliseconds |
-
-In Docker Compose, these values are configured for the `backend`, `postgres`, and `redis` services.
-
-## Local Development
-
-### Backend
-
-The backend requires PostgreSQL and Redis. You can run them yourself or use Docker services.
-
-Start the Spring Boot app:
+Both JVM projects include a Gradle 8.14.3 wrapper. Set `JAVA_HOME` to a full JDK 21 installation. The first run downloads Gradle and build dependencies.
 
 ```bash
-gradle bootRun
-```
+# Backend
+./gradlew test
+./gradlew integrationTest
 
-The backend listens on:
+# Standalone MCP project
+(cd mcp-server && ./gradlew test)
+(cd mcp-server && ./gradlew integrationTest)
 
-```text
-http://localhost:8080
-```
-
-### Frontend
-
-Install dependencies:
-
-```bash
+# Frontend
 cd frontend
-npm install
-```
-
-Run the Angular development server:
-
-```bash
-npm start
-```
-
-Angular runs on:
-
-```text
-http://localhost:4200
-```
-
-When running the frontend separately from Docker, make sure API requests are routed to the Spring Boot backend. In the Docker setup this is handled by Nginx.
-
-## Build
-
-Build the backend:
-
-```bash
-gradle build
-```
-
-Build the frontend:
-
-```bash
-cd frontend
+npm ci
 npm run build
+npm test -- --watch=false
 ```
 
-## Notes
+The JVM `test` tasks run without external services. The backend's `integrationTest` task requires access to a running Docker daemon. Testcontainers starts PostgreSQL 16 and Redis 7 on mapped ports, and Hibernate creates the test schema. The MCP `integrationTest` task starts local HTTP fixtures on ephemeral ports and runs without Docker or a Keycloak installation.
 
-- Short codes are generated as 8-character hexadecimal strings.
-- Nginx proxies `/api/` requests to the backend.
-- Nginx also proxies root-level short links matching `/{8 hex characters}` to the backend redirect endpoint.
-- All protected URL management endpoints require a valid JWT.
+Each project's HTML reports are under `build/reports/tests/test/` and `build/reports/tests/integrationTest/`. Use `./gradlew build` inside either JVM project to run its standard build and unit tests.
+
+Build container images from the repository root:
+
+```bash
+docker build -t url-backend:local .
+docker build -f nginx/Dockerfile -t url-nginx:local .
+docker build -t url-mcp-server:local mcp-server
+```
+
+The Nginx image builds the frontend with the production environment, whose Keycloak URL is `https://auth.urlshortener.ru`. Update [environment.prod.ts](frontend/src/environments/environment.prod.ts) to match your deployment before building.
+
+## Kubernetes deployment
+
+[k8s/](k8s/) contains manifests for the `urlshorter` namespace, PostgreSQL storage, Redis, Keycloak, the backend, Nginx, and the MCP adapter. The ingress hosts are `urlshortener.local`, `keycloak.urlshortener.local`, and `mcp.urlshortener.local`.
+
+Before applying the manifests:
+
+1. Make the three application images available on cluster nodes. The manifests use `imagePullPolicy: Never`; load the images locally or change the image references and pull policy for a registry.
+2. Configure an Nginx ingress controller, host resolution, and a `urlshortener-tls` TLS secret in the namespace.
+3. Supply the database, Keycloak, and MCP secrets referenced by the deployments, and configure the Keycloak realm and clients described above.
+4. Align the frontend's production Keycloak URL with the local ingress hostname.
+5. Update the MCP ConfigMap to use the variables read by `AppConfig.kt`, including `PORT`, `OAUTH_ISSUER`, `OAUTH_TOKEN_ENDPOINT`, `MCP_RESOURCE`, `MCP_ALLOWED_HOSTS`, and `MCP_ALLOWED_ORIGINS`. Its current `SERVER_PORT` and `KEYCLOAK_*` issuer/endpoint settings do not configure those fields.
+6. Align the MCP Service's `targetPort: http` with the deployment's container port, currently named `https`, so service traffic can reach port 3000.
+
+After preparing those settings:
+
+```bash
+kubectl apply -f k8s/namespace.yaml
+kubectl apply -R -f k8s/
+kubectl get pods,services,ingress -n urlshorter
+```
+
+The manifests need the configuration above before the application is usable; applying them alone does not provision the Keycloak realm or clients.

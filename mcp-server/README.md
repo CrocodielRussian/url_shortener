@@ -34,9 +34,22 @@ MCP_ALLOWED_ORIGINS=http://localhost:6274,http://localhost:6277
 
 ## Run locally
 
-set KEYCLOAK_CLIENT_SECRET=change-me
-gradle installDist
+```bash
+export KEYCLOAK_CLIENT_SECRET=change-me
+./gradlew installDist
 build/install/url-shortener-mcp/bin/url-shortener-mcp
+```
+
+## Tests
+
+From `mcp-server/`, with `JAVA_HOME` set to JDK 21:
+
+```bash
+./gradlew test
+./gradlew integrationTest
+```
+
+The unit tests use Ktor's mock HTTP engine. The integration tests exercise `/mcp` with local JWKS, token exchange, and API endpoints on ephemeral ports. Both suites run without Docker and use fixture credentials.
 
 ## Security model
 
